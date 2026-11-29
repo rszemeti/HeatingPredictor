@@ -94,6 +94,13 @@ async def test_learns_house_from_heat_pump_statistics(hass: HomeAssistant, fake_
         assert d["cop"] == pytest.approx(d["heat_kwh"] / d["elec_kwh"], rel=0.03)
         assert 1.5 < d["cop"] < 6
     assert float(cop.state) == days[-1]["cop"]
+    # Totals over the last 7 and 30 whole days (29 Nov).
+    for key, n in (("last_7_days", 7), ("last_30_days", 30)):
+        t = cop.attributes[key]
+        assert 1 <= t["days"] <= n
+        assert t["cop"] == pytest.approx(t["heat_kwh"] / t["elec_kwh"], rel=0.02)
+    seven = cop.attributes["last_7_days"]
+    assert seven["heat_kwh"] == pytest.approx(sum(d["heat_kwh"] for d in days[-7:]), abs=0.15)
     assert not calls                                   # advisory: nothing written
 
 

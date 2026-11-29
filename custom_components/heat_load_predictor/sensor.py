@@ -283,9 +283,11 @@ class DailyCopSensor(CoordinatorEntity[HeatLoadCoordinator], SensorEntity):
         if not days:
             return None
         today = next((d for d in days if d["today"]), None)
+        totals = (self.coordinator.data or {}).get("cop_totals") or {}
         return {
             "days": [d for d in days if not d["today"]][-7:],
             "today": today,
+            **totals,
         }
 
 

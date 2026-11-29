@@ -273,7 +273,7 @@ Under **Configure → Flow temperature planning**, point the integration at your
 
 ### Daily COP
 
-With heat output and electricity in set, `sensor.heat_pump_cop_yesterday` gives yesterday's COP (heat out ÷ electricity in, from the hourly statistics), with the last 7 days (heat, electricity, COP, hours of data) and today so far in its attributes. Updated every 30 minutes.
+With heat output and electricity in set, `sensor.heat_pump_cop_yesterday` gives yesterday's COP (heat out ÷ electricity in, from the hourly statistics), with the last 7 days (heat, electricity, COP, hours of data) and today so far in its attributes, and totals over the last 7 and 30 whole days (`last_7_days`, `last_30_days`: heat, electricity, COP, and how many days of data). Updated every 30 minutes.
 
 ### Flow control (off by default)
 

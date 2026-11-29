@@ -155,6 +155,7 @@ class HeatLoadCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._flow_status = "not run yet"
         self._flow_correction = 0.0
         self._daily_cop: list[dict] = []
+        self._cop_totals: dict = {}
         self._daily_cop_at: datetime | None = None
         # Flow control (the switch): off unless turned on.
         self.flow_control = False
@@ -440,6 +441,7 @@ class HeatLoadCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._async_maybe_learn_flow()
         await self._async_maybe_daily_cop()
         data["daily_cop"] = self._daily_cop
+        data["cop_totals"] = self._cop_totals
         data["flow"] = self._plan_flow(results, data, now_local, target)
         await self._async_control_flow(data["flow"])
         if self.config_entry.options.get(CONF_BATTERY_ENABLED):
@@ -833,8 +835,9 @@ class HeatLoadCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_maybe_daily_cop(self) -> None:
         """Heat out, electricity in and COP for each of the last 7 days and
-        today so far, from the heat pump's hourly statistics (mean kW over
-        an hour is that hour's kWh). Every 30 minutes."""
+        today so far, and totals over the last 7 and 30 whole days, from the
+        heat pump's hourly statistics (mean kW over an hour is that hour's
+        kWh). Every 30 minutes."""
         o = self.config_entry.options
         heat_id, elec_id = o.get(CONF_HP_HEAT), o.get(CONF_HP_POWER)
         if not (heat_id and elec_id) or "recorder" not in self.hass.config.components:
@@ -846,7 +849,7 @@ class HeatLoadCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         from homeassistant.components.recorder.statistics import statistics_during_period
         from homeassistant.helpers.recorder import get_instance
 
-        start = dt_util.start_of_local_day() - timedelta(days=7)
+        start = dt_util.start_of_local_day() - timedelta(days=30)
 
         def fetch() -> dict:
             return statistics_during_period(
@@ -880,6 +883,17 @@ class HeatLoadCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "today": d == today,
             })
         self._daily_cop = out[-8:]
+        past = [d for d in out if not d["today"]]
+
+        def total(n: int) -> dict:
+            span = past[-n:]
+            heat = sum(d["heat_kwh"] for d in span)
+            elec = sum(d["elec_kwh"] for d in span)
+            return {"heat_kwh": round(heat, 1), "elec_kwh": round(elec, 1),
+                    "cop": round(heat / elec, 2) if elec >= 0.2 else None,
+                    "days": len(span), "hours": sum(d["hours"] for d in span),
+                    "from": span[0]["date"] if span else None}
+        self._cop_totals = {"last_7_days": total(7), "last_30_days": total(30)}
         self._daily_cop_at = now
 
     async def _async_maybe_learn_flow(self) -> None:
